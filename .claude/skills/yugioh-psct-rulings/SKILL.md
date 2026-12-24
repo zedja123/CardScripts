@@ -74,7 +74,11 @@ reached, say that the check was not made.
 2. Write with the patterns in `references/writing.md`. For each clause find an official card that
    does the same: `python3 $S/cdb.py search 'REGEX' --limit 5` or `cdb.py analogs --text "..."`.
    A phrase that no official card uses is a warning: use the official one, or say why not.
-3. Do the review checklist at the end of `references/writing.md`.
+3. Run the checker: `textcheck.py db <file.cdb>`, `textcheck.py card <name>` or `textcheck.py text
+   "<draft>"` (beside `rulings.py`). FIX and CHECK need an answer; SEE lists word groups that no
+   official card has (half of the recent official cards have one, so it is only a hint). A clean
+   report does not prove the text right: then do the review checklist at the end of
+   `references/writing.md`.
 4. For each effect, state the consequences the designer may not expect: can it miss the timing,
    can it be used in the Damage Step, what happens if the target leaves, what answers it.
 5. Show changes as old text, new text and the reason. A change of wording that changes play is

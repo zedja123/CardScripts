@@ -17,6 +17,7 @@ T=.claude/skills/edopro-card-scripting/tools
 python3 $T/cdb.py show <passcode|name>      # card data, strings, script path
 python3 $T/cdb.py analogs <passcode>        # scripted cards with similar wording
 python3 $T/lint.py <script>                 # static checks
+python3 .claude/skills/yugioh-psct-rulings/tools/textcheck.py card <name>   # check a card text
 python3 $T/loadcheck.py run <script>        # load test in the real core (run `setup` once)
 ```
 
