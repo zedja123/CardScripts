@@ -4,6 +4,9 @@ When asked to script, fix or review a card, follow the skill
 `.claude/skills/edopro-card-scripting/SKILL.md`. Human-readable reference:
 `docs/`.
 
+When asked to design, extend or review an archetype or a custom card, follow
+`.claude/skills/yugioh-archetype-design/SKILL.md` first: the user makes the creative choices.
+
 Quick commands (from this folder):
 
 ```bash
