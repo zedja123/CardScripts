@@ -44,8 +44,8 @@ host is blocked; `lint.py` still works with its static index.
 3. **Effect table.** Parse the text with `docs/02-psct-to-lua.md`.
    One row per effect: verbatim text without the final period, kind + `SetType`, event/code,
    range, condition, count limit, cost, target, resolution (with connectives), categories.
-   List ambiguities; prefer the behaviour of existing scripts with identical wording; ask
-   when a ruling is genuinely unclear.
+   List ambiguities and settle them with the yugioh-psct-rulings skill (official Q&As first,
+   then existing scripts with identical wording); ask when a ruling is genuinely unclear.
 4. **Analogs.** `python3 $T/cdb.py analogs <passcode>` (or `--text "..."`); read the best
    1–3 scripts per effect, preferring `pre-release/` and 2024–2026 authors. Compare with
    `docs/04-cookbook.md`. Check `Cost.*`, `aux.*` and procedure
@@ -158,6 +158,7 @@ host is blocked; `lint.py` still works with its static index.
 | Question | Read |
 |---|---|
 | Which construct does this wording need? | docs 02 |
+| How should this text work; is there an official ruling? | yugioh-psct-rulings |
 | House style, strings, metadata | docs 03 |
 | A full pattern to start from | docs 04 (`templates/` holds the tested sources) |
 | Function signature / constant family | docs 05, then symbols dump, `lib*.cpp`, root Lua files, scrapiyard |

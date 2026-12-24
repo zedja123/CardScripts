@@ -43,8 +43,9 @@ both cards for "also"), chapter 02 names the difference and follows the articles
 
 The articles date from 2011–2012, so their wording is older ("Graveyard", "-Type",
 "Xyz Material"). Their punctuation and conjunction rules are the ones still printed on
-cards. To let future sessions read the pages directly, allow `www.yugioh-card.com` in
-the cloud environment's network settings.
+cards. Since December 2026 the pages can be read directly
+(`https://www.yugioh-card.com/en/play/psct/psct-1/` to `psct-7/`). Part 1 is an introduction
+without rules, so it adds nothing to chapter 02.
 
 ## Validation performed
 
