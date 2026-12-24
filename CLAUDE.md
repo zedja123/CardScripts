@@ -7,6 +7,9 @@ When asked to script, fix or review a card, follow the skill
 When asked to design, extend or review an archetype or a custom card, follow
 `.claude/skills/yugioh-archetype-design/SKILL.md` first: the user makes the creative choices.
 
+When asked how a card or interaction works, or to write or check card text, follow
+`.claude/skills/yugioh-psct-rulings/SKILL.md`: look up the official answer, never rule from memory.
+
 Quick commands (from this folder):
 
 ```bash

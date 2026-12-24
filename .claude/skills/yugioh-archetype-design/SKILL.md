@@ -66,11 +66,11 @@ Stage: <number and name> · Next choice: <what the user decides next>
 5. **Flagship cards [user].** The boss and the card that shows the rule best, two versions of
    each. They must make sense to somebody who reads only those two.
 6. **The other cards [user].** Groups of 3 or 4: starters, then extenders and recovery, then
-   defense. Full card text (PSCT, see `docs/02-psct-to-lua.md`), one line on why the card
-   exists. The user approves or changes each group before the next.
+   defense. Full card text, written with part B of the yugioh-psct-rulings skill, one line on
+   why the card exists. The user approves or changes each group before the next.
 7. **Critical check.** Save the cards as a draft (a JSON list in the `cdb.py new` format) and
-   run `python3 $T/archetype.py profile draft.json`. Then do the whole check in
-   `references/design.md` and look for faults, not for confirmation. Show each problem with
+   run `python3 $T/archetype.py profile draft.json`. Review every text with the
+   checklist of yugioh-psct-rulings. Then do the whole check in `references/design.md` and look for faults, not for confirmation. Show each problem with
    the cards involved and one or two fixes. **[user]** decides on each.
 8. **Data and scripts.** Only after the user approves the full list. Follow
    edopro-card-scripting: archetype number, database, scripts, lint, load test, random duels
