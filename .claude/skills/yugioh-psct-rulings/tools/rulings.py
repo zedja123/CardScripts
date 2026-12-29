@@ -169,7 +169,7 @@ def cmd_card(args) -> None:
 		dates = {k: v.get("date") for k, v in (faq.get("meta") or {}).items()}
 		if faq.get("entries"):
 			print(f"\n  FAQ notes (OCG; dates {dates}):")
-		for number, notes in sorted((faq.get("entries") or {}).items(), key=lambda x: int(x[0])):
+		for number, notes in sorted((faq.get("entries") or {}).items(), key=lambda x: float(x[0])):
 			for note in notes:
 				text = note.get("en") or (note.get("ja", "") + "   [Japanese only]")
 				print(f"  - [{number}] {readable(text, names)}")
