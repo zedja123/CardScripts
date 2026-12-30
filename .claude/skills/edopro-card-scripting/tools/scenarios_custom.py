@@ -717,6 +717,30 @@ def zerg_metamorphosis():
 		expect(QUEEN in d.codes(0,"hand") and d.codes(0,"mzone").count(LARVA)==l,"add/larva")
 		expect(META not in [c for c,_ in activatable(d)] and not spsummonable(d),"limits"); d.close()
 
+@test
+def zerg_structures_from_the_hand_need_hatchery():
+	for s in (POOL, DEN, SPIRE, CAVERN):
+		for board, ok in (("", False), (fz(HATCH), True)):
+			d = proc_case(board or mz(QUEEN, 3), hand=[s])
+			expect((s in [c for c, _ in activatable(d)]) == ok, f"{s} from the hand: {not ok}, Hatchery: {ok}")
+			if ok:
+				play(d, [Act(s)])
+				expect(s in d.codes(0, "szone"), f"{s} not on the field")
+			d.close()
+
+class NoChain(Step):
+	"""Pass at the next chain prompt."""
+	def apply(self, duel, m):
+		return i32(-1) if m.name == "SELECT_CHAIN" and m.player == 0 else None
+
+@test
+def zerg_set_structure_is_activated_in_the_opponents_turn_for_queen():
+	d = proc_case(mz(QUEEN, 3) + larvae(2), hand=[DEN], extra=[HYDRA]); d.add(41386308, 1, "hand")
+	play(d, [Summon(DEN, "sset"), Phase("ep"), Summon(41386308, "summon", 1), Act(DEN), NoChain(), Act(QUEEN, 5), Pick(HYDRA), Pick(LARVA, LARVA), Answer(True), Pick(41386308)], stop=None, max_prompts=80)
+	expect(HYDRA in d.codes(0, "mzone") and 41386308 in d.codes(1, "grave"), "not fused/destroyed")
+	expect(count(d, DEN) == 1, "counter")
+	return d
+
 if __name__ == "__main__":
 	res = run_tests(sys.argv[1:] or None)
 	w = max(len(n) for n, _, _ in res)
