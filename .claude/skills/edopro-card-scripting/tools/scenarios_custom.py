@@ -533,8 +533,6 @@ def zerg_units_need_their_structure_and_enough_larvae():
 		expect(u in d.codes(0, "mzone"), f"{u} not summoned")
 		expect(LARVA not in d.codes(0, "mzone"), f"{u} did not Tribute the Larvae")
 		expect(count(d, s) == 1, f"{s} has no counter")
-		base = int(lua_val(d, card(u) + ":GetBaseAttack()"))
-		expect(int(lua_val(d, card(u) + ":GetAttack()")) == base + 400, f"{u} ATK")
 		d.close()
 		wrong = next(x for x, _ in UNITS.values() if x != s)
 		for bad in (larvae(n) + sz(wrong, 0), larvae(n - 1) + sz(s, 0)):
@@ -548,21 +546,6 @@ def zerg_units_once_per_turn_per_name():
 	play(d, [Summon(LING)])
 	expect(not spsummonable(d), "second Zerglings summonable in the same turn")
 	return d
-
-@test
-def zerg_units_remove_two_cards_when_evolved():
-	opp = mz(BE, 0, 1) + mz(46986414, 1, 1) + sz(72302403, 0, 1) + sz(44095762, 1, 1)
-	for u, a, b, where in ((LING, 72302403, 44095762, "grave"), (HYDRA, BE, 46986414, "grave"), (MUTA, 72302403, 46986414, "hand")):
-		s, n = UNITS[u]
-		for start, picks in ((0, [a]), (1, [a, b])):
-			d = proc_case(larvae(n) + sz(s, 0) + opp, extra=[u])
-			if start: counters(d, s, start)
-			play(d, [Summon(u), Answer(True), Pick(*picks)])
-			for p in picks:
-				expect(p in d.codes(1, where), f"{u}: {p} not removed ({start} counters before)")
-			sel = [m for m in d.messages if m.name == "SELECT_CARD" and m.player == 0][-1]
-			expect(sel.data["max"] == start + 1, f"{u}: max targets {sel.data['max']} with {start + 1} counters")
-			d.close()
 
 @test
 def zerg_ultralisk_destroys_up_to_the_number_of_structures():
@@ -658,6 +641,81 @@ def zerg_queen_needs_a_zerg_card_for_her_own_summon():
 	play(d, [Act(QUEEN, 0)])
 	expect(QUEEN in d.codes(0, "mzone"), "Queen not summoned")
 	return d
+
+META = 270000612
+OPP = mz(BE,0,1)+mz(DM,1,1)+sz(72302403,0,1)+sz(44095762,1,1)
+class Opt(Step):
+	def __init__(s,desc): s.desc=desc
+	def apply(s,duel,m):
+		if m.name!="SELECT_OPTION" or m.player!=0: return None
+		o=m.data["options"]; o=[x["desc"] if isinstance(x,dict) else x for x in o]
+		return i32(o.index(s.desc))
+
+@test
+def zerg_hydralisk_steps():
+	for start,n,where,dmg in ((0,1,"grave",500),(2,2,"grave",1000),(4,2,"removed",1000)):
+		d=proc_case(larvae(2)+sz(DEN,0)+OPP,extra=[HYDRA])
+		if start: counters(d,DEN,start)
+		lp=int(lua_val(d,"Duel.GetLP(1)"))
+		play(d,[Summon(HYDRA),Answer(True),Pick(*[BE, DM][:n])])
+		expect(count(d,DEN)==start+1,"counter"); expect(BE in d.codes(1,where),f"{start}: {where}")
+		expect((DM in d.codes(1,where))==(n==2),"second"); expect(lp-int(lua_val(d,"Duel.GetLP(1)"))==dmg,"damage"); d.close()
+
+@test
+def zerg_mutalisk_steps():
+	for start,n,where in ((0,1,"hand"),(2,2,"hand"),(4,2,"deck")):
+		d=proc_case(larvae(2)+sz(SPIRE,0)+OPP,extra=[MUTA])
+		if start: counters(d,SPIRE,start)
+		play(d,[Summon(MUTA),Answer(True),Pick(*[BE,44095762][:n])])
+		expect(BE in d.codes(1,where),f"{start}")
+		expect(lua_bool(d,card(MUTA)+":IsHasEffect(EFFECT_DIRECT_ATTACK)~=nil"),"direct"); d.close()
+
+@test
+def zerg_zerglings_steps():
+	for start,opt in ((0,3),(0,2),(2,4),(4,4)):
+		d=proc_case(larvae(1)+sz(POOL,0)+OPP,extra=[LING])
+		d.lua(f"for i=1,2 do Debug.AddCard({POT},1,1,LOCATION_GRAVE,0,POS_FACEUP) end")
+		if start: counters(d,POOL,start)
+		k=2 if start==4 else 1
+		play(d,[Summon(LING),Answer(True),Opt(desc_of(LING,opt))]+([Pick(*[72302403,44095762][:k])] if opt!=3 else [])+([Pick(*[POT]*k)] if opt!=2 else []))
+		expect(d.codes(1,"removed").count(POT)==(k if opt!=2 else 0),f"banish {start},{opt}: {d.codes(1,'removed')}")
+		expect((72302403 in d.codes(1,"grave"))==(opt!=3),f"destroy {start},{opt}")
+		expect(lua_bool(d,card(LING)+":IsHasEffect(EFFECT_EXTRA_ATTACK)~=nil"),"attacks"); d.close()
+
+@test
+def zerg_ultralisk_steps():
+	d=proc_case(larvae(3)+sz(CAVERN,0)+OPP,extra=[ULTRA],hand=[DARK_HOLE]); counters(d,CAVERN,1)
+	play(d,[Summon(ULTRA)]); expect(lua_bool(d,card(ULTRA)+":IsHasEffect(EFFECT_INDESTRUCTABLE_BATTLE)~=nil"),"battle")
+	expect(lua_bool(d,card(ULTRA)+":IsHasEffect(EFFECT_INDESTRUCTABLE_EFFECT)==nil"),"early"); counters(d,CAVERN,1)
+	expect(lua_bool(d,card(ULTRA)+":IsHasEffect(EFFECT_INDESTRUCTABLE_EFFECT)~=nil"),"effect"); return d
+
+@test
+def zerg_burrow_pays_with_one_card():
+	d=proc_case(larvae(2)+sz(DEN,0)+sz(POOL,1)+fz(HATCH),extra=[HYDRA])
+	play(d,[Summon(HYDRA)]); expect((HYDRA,1) not in activatable(d),"payable with 1+1 split"); d.close()
+	d=proc_case(larvae(2)+sz(DEN,0)+sz(POOL,1)+fz(HATCH),extra=[HYDRA]); counters(d,DEN,1)
+	play(d,[Summon(HYDRA)]); play(d,[Act(HYDRA,1),Pick(DEN),Answer(True)])
+	expect(HYDRA in d.codes(0,"extra") and count(d,DEN)==0,"burrow"); expect(d.codes(0,"mzone").count(LARVA)==1,"Hatchery"); return d
+
+@test
+def zerg_queen_fuses_in_opponents_turn():
+	d=proc_case(mz(QUEEN,3)+larvae(2)+sz(DEN,0),extra=[HYDRA]); d.add(41386308,1,"hand")
+	expect((QUEEN,5) not in activatable(d),"usable in own turn")
+	play(d,[Phase("ep"),Summon(41386308,"summon",1),Act(QUEEN,5),Pick(HYDRA),Pick(LARVA,LARVA),Answer(True),Pick(41386308)],stop=None,max_prompts=60)
+	expect(HYDRA in d.codes(0,"mzone") and 41386308 in d.codes(1,"grave"),"not fused/destroyed"); return d
+
+@test
+def zerg_metamorphosis():
+	for s,l in ((sz(DEN,0),1),("",0)):
+		d=new_duel()
+		if s: d.lua(s,"setup.lua")
+		for c in (HYDRA,LINK_SPIDER): d.add(c,0,"extra")
+		for c in (META,META): d.add(c,0,"hand")
+		for c in (DRONE,QUEEN): d.add(c,0,"deck")
+		filler(d,0); filler(d,1); begin(d)
+		play(d,[Act(META),Pick(QUEEN)]+([Answer(True)] if l else []))
+		expect(QUEEN in d.codes(0,"hand") and d.codes(0,"mzone").count(LARVA)==l,"add/larva")
+		expect(META not in [c for c,_ in activatable(d)] and not spsummonable(d),"limits"); d.close()
 
 if __name__ == "__main__":
 	res = run_tests(sys.argv[1:] or None)
