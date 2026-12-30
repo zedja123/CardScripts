@@ -67,6 +67,29 @@ Chance of at least one copy in the opening hand, 40-card Deck:
 | 12 | 85% | 90% |
 | 15 | 92% | 95% |
 
+Count as a starter only a card that begins the plan alone. Cards that need a starter first
+(structures, equips, payoffs) are **stuck** cards: `archetype.py hands --starters 10 --stuck 7`
+says how often they come without one. About 80% of hands with a starter was the target for Zerg; it
+is a choice, not a rule.
+
+Three ways to repair consistency, from the least to the most risky:
+
+1. More copies, or a general searcher.
+2. One separate card that finds a starter, with a limit per turn and a place in the Deck as its price. Best when it
+   also gives the stuck cards a use.
+3. Cards of the engine that find each other. Every line then begins the same way, and one card is as good as
+   all. Miguel refused this for Zerg as over-consistent.
+
+## Counters and steps
+
+* Write down who gives counters, how many in one turn of each player, and in which turn each step is reached. If only its
+  own unit feeds a card and that unit comes once per turn, 5 counters never come.
+* A step that the first use already reaches is not a reward. Treat it as part of the basic strength.
+* Steps should change **what the unit does** (second target, other destination, new way to attack), not only its ATK.
+* A counter paid as a cost is free if the same play gives it back. Compare the count before and after the whole line.
+* Say from where a cost of several counters may be taken. "From your field" lets the player split it and
+  avoid the price; "from 1 card" does not.
+
 ## Usual size since 2021
 
 First release: 7 to 10 cards. First year: 10 to 14, with 4 to 6 Main Deck monsters, 0 to 3 Extra
@@ -93,8 +116,41 @@ Answer each with card names. "Not assessed" is a valid answer; a guess is not.
    reason); longest text justified.
 10. **Neighbours.** `archetype.py idea` for the rule. What does the player get here that the
     nearest official archetype does not give?
-11. **Script.** Any effect without an existing similar script (`cdb.py analogs --text`)? Mark it
+11. **Need of one card.** Does the whole play in the opponent's turn depend on one card? Zerg v1: 79% of hands had a
+    starter, 54% also removed a card in that turn. Only one card could act there.
+12. **Dead effects.** For each effect on Summon: what does it do in your first turn, with no opponent's cards? For each unit: in
+    which situation is it the best choice? A unit that is never the best one is not a toolbox.
+13. **Value of an effect.** Does the new effect give something that the card does not have already? A dodge is worth
+    little to a card that returns anyway; there, the worth is the moment and what the return triggers.
+14. **Same clause everywhere.** Every card that makes the same Token or allows the same thing carries the same limit. The new
+    card of Zerg made a Larva without the shield that the other two cards give.
+15. **Length.** Does the longest text still print well on the card picture? Move details to the card that owns them.
+16. **Script.** Any effect without an existing similar script (`cdb.py analogs --text`)? Mark it
     as a risk before the user falls in love with it.
+
+## Measuring
+
+Each level answers another question. Offer them; do not start levels 3 to 6 unasked.
+
+| Level | Answers | Does not answer |
+|---|---|---|
+| 1. `archetype.py hands` | how often a hand starts | whether the start is good |
+| 2. Smoke tests: lint, load, one duel test per new effect, random duels | the scripts do what the text says | strength |
+| 3. Scripted player, many hands, real engine | what a known line leaves behind, and how much one interruption costs | decisions, matchups |
+| 4. Bot duels against several decks | rank next to decks played by the **same** bot | the deck's limit: the bot may not see the line |
+| 5. The same with a model trained on the deck | how much of the gap was the player | play by people |
+| 6. Real duels of the user | fun, clarity, feeling of power | numbers |
+
+* Compare with at least two decks, one of them your own, and with the same player on each side.
+* Give the number of duels and the uncertainty. 51 duels separate 33% from 63%, not 16% from 31%.
+* Count the use of each effect, not only wins. It shows the dead ones. That winners used an effect more often does not
+  prove that the effect wins.
+* An interruption test needs the same test of another deck. Alone it cannot tell a fragile deck from a strict test: in Zerg v1
+  one interruption at the worst moment cut play in the opponent's turn from 72% of hands to 8% or less with four
+  of the five cards tried, and that figure has no comparison.
+* A model trained on the old version does not know the new cards: a first indication, not a verdict.
+* Tools for levels 3 to 5 were written for Zerg and are in the project files: `archetype-design/hand-tests/` and
+  `archetype-design/decklight-tests/`.
 
 ## Credits
 

@@ -7,6 +7,8 @@ Commands:
   idea     REGEX                          official archetypes in which many cards match a wording:
                                           shows whether a rule already exists
   read     NAME|HEX                       card texts of an official archetype's first year
+  hands    --starters N [--stuck N]       chance of an opening hand with a starter, and of one with
+                                          stuck cards but no starter
   refresh                                 rebuild baseline.json (release dates from YGOPRODeck)
 
 DRAFT.json is a list of cards in the format of `cdb.py new`; only "name", "type" and "desc" are
@@ -269,6 +271,23 @@ def cmd_read(args):
 			print(f"\n{cards[i][0].name} ({i})\n{cards[i][0].desc}")
 
 
+def cmd_hands(args):
+	"""Exact chances for the opening hand; the caller counts the cards."""
+	other = args.deck - args.starters - args.stuck
+	if min(args.starters, args.stuck, other) < 0:
+		sys.exit("starters and stuck cards must be 0 or more, and fit in the Deck")
+	print(f"{args.deck} cards: {args.starters} starters, {args.stuck} stuck without one, {other} others")
+	print(f"{'':34}{'5 cards':>8}{'6 cards':>9}")
+	def row(name, chance):
+		print(f"{name:34}{100 * chance(5):7.1f}%{100 * chance(6):8.1f}%")
+	def exactly(n, k):
+		return math.comb(args.starters, k) * math.comb(args.deck - args.starters, n - k) / math.comb(args.deck, n)
+	row("at least 1 starter", lambda n: 1 - exactly(n, 0))
+	row("at least 2 starters", lambda n: 1 - exactly(n, 0) - exactly(n, 1))
+	if args.stuck:
+		row("stuck cards and no starter", lambda n: exactly(n, 0) - math.comb(other, n) / math.comb(args.deck, n))
+
+
 def cmd_refresh(args):
 	request = urllib.request.Request(DATES_URL, headers={"User-Agent": "archetype-tool"})
 	with urllib.request.urlopen(request, timeout=300) as r:
@@ -328,6 +347,11 @@ def main():
 	s = sub.add_parser("read")
 	s.add_argument("target")
 	s.set_defaults(run=cmd_read)
+	s = sub.add_parser("hands")
+	s.add_argument("--starters", type=int, required=True, help="cards that begin the plan alone")
+	s.add_argument("--stuck", type=int, default=0, help="cards that do nothing without a starter")
+	s.add_argument("--deck", type=int, default=40)
+	s.set_defaults(run=cmd_hands)
 	s = sub.add_parser("refresh")
 	s.set_defaults(run=cmd_refresh)
 	args = p.parse_args()
