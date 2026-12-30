@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scenario import (Act, Answer, Phase, Pick, Summon, activatable, begin, card, desc_of,  # noqa: E402
+from duelsim import i32  # noqa: E402
+from scenario import (Act, Answer, Attack, Phase, Pick, Step, Summon, activatable, begin, card, desc_of,  # noqa: E402
                       expect, filler, lua_bool, lua_val, new_duel, play, prompts, run_tests, test)
 
 BE, DM = 89631139, 46986414
@@ -469,6 +470,193 @@ def true_ashens_king_makes_everything_zombie():
 	              + mz(89631139, 0, player=1), grave=[46986414])
 	expect(lua_bool(d, card(89631139, 1) + ":IsRace(RACE_ZOMBIE)"), "opponent monster not a Zombie")
 	expect(lua_bool(d, card(46986414, 0, "LOCATION_GRAVE") + ":IsRace(RACE_ZOMBIE)"), "GY monster not a Zombie")
+	return d
+
+# ---------------------------------------------------------------- Zerg
+DRONE, QUEEN, LING, HYDRA, MUTA, ULTRA, HATCH, POOL, DEN, SPIRE, CAVERN, NYDUS = range(270000600, 270000612)
+LARVA = 270000699
+UNITS = {LING: (POOL, 1), HYDRA: (DEN, 2), MUTA: (SPIRE, 2), ULTRA: (CAVERN, 3)}
+EVO = "0xe06"
+POLY, LINK_SPIDER = 24094653, 98978921
+
+class Num(Step):
+	"""Announce this number."""
+	def __init__(self, n, player=0):
+		self.n, self.player = n, player
+	def apply(self, duel, m):
+		if m.name != "ANNOUNCE_NUMBER" or m.player != self.player:
+			return None
+		return i32(m.data["options"].index(self.n))
+
+def sz(code, seq, player=0):
+	return f"Debug.AddCard({code},{player},{player},LOCATION_SZONE,{seq},POS_FACEUP)\n"
+
+def fz(code, player=0):
+	return f"Debug.AddCard({code},{player},{player},LOCATION_FZONE,0,POS_FACEUP)\n"
+
+def larvae(n, first=0):
+	return "".join(mz(LARVA, first + i) for i in range(n))
+
+def counters(d, code, n, loc="LOCATION_SZONE"):
+	d.lua(f"{card(code, 0, loc)}:AddCounter({EVO},{n})")
+
+def count(d, code, loc="LOCATION_SZONE"):
+	return int(lua_val(d, card(code, 0, loc) + f":GetCounter({EVO})"))
+
+@test
+def zerg_hatchery_alone_opens_and_nydus_answers_in_the_opponents_turn():
+	d = new_duel()
+	d.add(HATCH, 0, "hand"); d.add(HYDRA, 0, "extra")
+	for c in (QUEEN, DRONE, DEN, NYDUS): d.add(c, 0, "deck")
+	d.add(46986414, 1, "hand"); d.add(75347539, 1, "hand"); d.add(41386308, 1, "hand")
+	filler(d, 0); filler(d, 1)
+	begin(d)
+	play(d, [Act(HATCH), Answer(True, desc_of(HATCH, 1)), Pick(QUEEN)])
+	play(d, [Act(QUEEN, 0), Answer(True)])
+	play(d, [Act(HATCH, 2), Num(2)])
+	expect(d.codes(0, "mzone").count(LARVA) == 3, f"3 Larvae expected: {d.codes(0, 'mzone')}")
+	play(d, [Act(QUEEN, 2), Pick(LARVA), Answer(True), Pick(NYDUS)])
+	play(d, [Act(DRONE, 1), Pick(DEN)])
+	expect(DEN in d.codes(0, "szone"), "Hydralisk Den not placed")
+	expect(d.codes(0, "mzone").count(LARVA) == 2, "2 Larvae should remain")
+	play(d, [Summon(NYDUS, "sset"), Phase("ep"), Summon(41386308, "summon", 1), Act(NYDUS, 0), Pick(HYDRA), Pick(LARVA, LARVA), Answer(True), Pick(41386308)], stop=None, max_prompts=60)
+	expect(HYDRA in d.codes(0, "mzone"), "Hydralisk not Fusion Summoned in the opponent's turn")
+	expect(41386308 in d.codes(1, "grave"), "target not destroyed")
+	expect(count(d, DEN) == 1 and count(d, HATCH, "LOCATION_FZONE") == 1, "Evolution Counters not placed")
+	return d
+
+@test
+def zerg_units_need_their_structure_and_enough_larvae():
+	for u, (s, n) in UNITS.items():
+		d = proc_case(larvae(n) + sz(s, 0), extra=[u])
+		play(d, [Summon(u)])
+		expect(u in d.codes(0, "mzone"), f"{u} not summoned")
+		expect(LARVA not in d.codes(0, "mzone"), f"{u} did not Tribute the Larvae")
+		expect(count(d, s) == 1, f"{s} has no counter")
+		base = int(lua_val(d, card(u) + ":GetBaseAttack()"))
+		expect(int(lua_val(d, card(u) + ":GetAttack()")) == base + 400, f"{u} ATK")
+		d.close()
+		wrong = next(x for x, _ in UNITS.values() if x != s)
+		for bad in (larvae(n) + sz(wrong, 0), larvae(n - 1) + sz(s, 0)):
+			d = proc_case(bad, extra=[u])
+			expect(not spsummonable(d), f"{u} summonable without its structure or Larvae")
+			d.close()
+
+@test
+def zerg_units_once_per_turn_per_name():
+	d = proc_case(larvae(2) + sz(POOL, 0), extra=[LING, LING])
+	play(d, [Summon(LING)])
+	expect(not spsummonable(d), "second Zerglings summonable in the same turn")
+	return d
+
+@test
+def zerg_units_remove_two_cards_when_evolved():
+	opp = mz(BE, 0, 1) + mz(46986414, 1, 1) + sz(72302403, 0, 1) + sz(44095762, 1, 1)
+	for u, a, b, where in ((LING, 72302403, 44095762, "grave"), (HYDRA, BE, 46986414, "grave"), (MUTA, 72302403, 46986414, "hand")):
+		s, n = UNITS[u]
+		for start, picks in ((0, [a]), (1, [a, b])):
+			d = proc_case(larvae(n) + sz(s, 0) + opp, extra=[u])
+			if start: counters(d, s, start)
+			play(d, [Summon(u), Answer(True), Pick(*picks)])
+			for p in picks:
+				expect(p in d.codes(1, where), f"{u}: {p} not removed ({start} counters before)")
+			sel = [m for m in d.messages if m.name == "SELECT_CARD" and m.player == 0][-1]
+			expect(sel.data["max"] == start + 1, f"{u}: max targets {sel.data['max']} with {start + 1} counters")
+			d.close()
+
+@test
+def zerg_ultralisk_destroys_up_to_the_number_of_structures():
+	opp = mz(BE, 0, 1) + mz(46986414, 1, 1) + sz(72302403, 0, 1)
+	d = proc_case(larvae(3) + sz(CAVERN, 0) + sz(POOL, 1) + opp, extra=[ULTRA])
+	play(d, [Summon(ULTRA), Answer(True), Pick(BE, 72302403)])
+	expect(BE in d.codes(1, "grave") and 72302403 in d.codes(1, "grave"), "2 cards not destroyed")
+	sel = [m for m in d.messages if m.name == "SELECT_CARD" and m.player == 0][-1]
+	expect(sel.data["max"] == 2, f"max {sel.data['max']}, expected 2")
+	return d
+
+@test
+def zerg_units_return_to_the_extra_deck_and_hatchery_replaces_them():
+	d = proc_case(larvae(2) + sz(DEN, 0) + fz(HATCH), extra=[HYDRA], hand=[DARK_HOLE])
+	counters(d, HATCH, 2, "LOCATION_FZONE")
+	play(d, [Summon(HYDRA)])
+	expect(count(d, HATCH, "LOCATION_FZONE") == 3, "Hatchery counters")
+	play(d, [Act(DARK_HOLE), Answer(True), Num(2)])
+	expect(HYDRA in d.codes(0, "extra"), "Hydralisk did not return to the Extra Deck")
+	expect(d.codes(0, "mzone").count(LARVA) == 2, "2 Larvae expected")
+	expect(count(d, HATCH, "LOCATION_FZONE") == 1, "2 counters should be removed")
+	return d
+
+@test
+def zerg_unit_returns_while_its_effects_are_negated():
+	d = proc_case(larvae(1) + sz(POOL, 0) + sz(82732705, 0, 1), extra=[LING], hand=[DARK_HOLE])
+	play(d, [Summon(LING)])
+	play(d, [Act(DARK_HOLE)])
+	expect(LING in d.codes(0, "extra"), "Zerglings did not return under Skill Drain")
+	return d
+
+@test
+def zerg_unit_destroyed_by_battle_triggers_hatchery():
+	d = proc_case(larvae(1) + sz(POOL, 0) + fz(HATCH) + mz(BE, 0, 1), extra=[LING], battle=True)
+	play(d, [Summon(LING)])
+	play(d, [Phase("bp"), Attack(LING), Pick(BE), Answer(True)], stop="battle")
+	expect(LING in d.codes(0, "extra"), "Zerglings not returned after battle")
+	expect(d.codes(0, "mzone").count(LARVA) == 1, "Hatchery did not replace it")
+	return d
+
+@test
+def zerg_hatchery_returns_one_card_and_locks_the_extra_deck():
+	d = proc_case(fz(HATCH) + sz(POOL, 0) + mz(BE, 4), extra=[LING, LINK_SPIDER], grave=[DRONE, DEN])
+	play(d, [Act(HATCH, 2), Num(2), Answer(True, desc_of(HATCH, 4)), Pick(DEN)])
+	expect(DEN in d.codes(0, "deck") and DRONE in d.codes(0, "grave"), "only Hydralisk Den should return")
+	expect([c for c, _ in spsummonable(d)] == [LING], f"lock: {spsummonable(d)}")
+	return d
+
+@test
+def zerg_larvae_are_shielded_from_other_decks():
+	# next turn: no lock, only the limit of the Tokens
+	d = proc_case(fz(HATCH) + sz(POOL, 0), extra=[LING, LINK_SPIDER], hand=[BE, 46986414])
+	play(d, [Act(HATCH, 2), Num(2)])
+	play(d, [Phase("ep"), Phase("ep", 1)])
+	expect(LARVA in d.codes(0, "mzone"), "Larvae gone")
+	expect([c for c, _ in spsummonable(d)] == [LING], f"Larva used as Link Material: {spsummonable(d)}")
+	expect(not d.pending.data["summon"], f"Larvae Tributed for a Tribute Summon: {d.pending.data['summon']}")
+	d.close()
+	# control: plain Tokens without the limit can do both
+	d = proc_case(larvae(2), extra=[LINK_SPIDER], hand=[BE])
+	expect([c for c, _ in spsummonable(d)] == [LINK_SPIDER] and d.pending.data["summon"], "control case failed")
+	return d
+
+@test
+def zerg_nydus_needs_the_structure_and_polymerization_cannot_replace_it():
+	d = proc_case(larvae(2) + sz(POOL, 0), extra=[HYDRA], hand=[NYDUS, POLY])
+	expect(not any(c in (NYDUS, POLY) for c, _ in activatable(d)), "Hydralisk Fusion Summonable without its structure")
+	d.close()
+	d = proc_case(larvae(2) + sz(DEN, 0), extra=[HYDRA], hand=[NYDUS, POLY])
+	a = [c for c, _ in activatable(d)]
+	expect(NYDUS in a and POLY not in a, f"activatable: {a}")
+	play(d, [Act(NYDUS)])
+	expect(HYDRA in d.codes(0, "mzone") and lua_bool(d, card(HYDRA) + ":IsFusionSummoned()"), "not Fusion Summoned")
+	return d
+
+@test
+def zerg_nydus_returns_a_unit_and_is_banished_later():
+	d = proc_case(larvae(1) + sz(POOL, 0) + fz(HATCH), extra=[LING], grave=[NYDUS], hand=[MST])
+	play(d, [Summon(LING)])
+	play(d, [Act(NYDUS, 1), Pick(LING), Answer(True)])
+	expect(LING in d.codes(0, "extra") and NYDUS in d.codes(0, "szone"), "unit not returned or Nydus not Set")
+	expect(LARVA in d.codes(0, "mzone"), "Hatchery did not react to the return")
+	play(d, [Act(MST), Pick(NYDUS)])
+	expect(NYDUS in d.codes(0, "removed"), "Nydus not banished when it left the field")
+	return d
+
+@test
+def zerg_queen_needs_a_zerg_card_for_her_own_summon():
+	d = proc_case("", hand=[QUEEN])
+	expect((QUEEN, 0) not in activatable(d), "Queen summons herself without a Zerg card")
+	d.close()
+	d = proc_case(sz(POOL, 0), hand=[QUEEN])
+	play(d, [Act(QUEEN, 0)])
+	expect(QUEEN in d.codes(0, "mzone"), "Queen not summoned")
 	return d
 
 if __name__ == "__main__":
