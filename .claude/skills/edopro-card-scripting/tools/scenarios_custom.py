@@ -741,6 +741,59 @@ def zerg_set_structure_is_activated_in_the_opponents_turn_for_queen():
 	expect(count(d, DEN) == 1, "counter")
 	return d
 
+OVER = 270000613
+
+def gy(code, player=0):
+	return f"Debug.AddCard({code},{player},{player},LOCATION_GRAVE,0,POS_FACEUP)\n"
+
+@test
+def zerg_overlord_materials():
+	for board, ok in ((larvae(2), False), (mz(DRONE, 0) + larvae(1, 1), True), (mz(QUEEN, 0) + mz(DRONE, 1), True), (mz(LING, 0) + larvae(1, 1), False)):
+		d = proc_case(board, extra=[OVER])
+		expect(any(c == OVER for c, _ in spsummonable(d)) == ok, f"{board!r}: expected {ok}")
+		d.close()
+
+@test
+def zerg_overlord_places_protects_and_returns():
+	for back, loc in ((HATCH, "fzone"), (DEN, "szone")):
+		d = proc_case(mz(DRONE, 0) + larvae(1, 1) + mz(QUEEN, 3) + sz(POOL, 0) + gy(back), extra=[OVER], hand=[DARK_HOLE])
+		play(d, [Summon(OVER), Pick(DRONE, LARVA), Answer(True), Pick(back)])
+		expect(OVER in d.codes(0, "mzone"), f"not Link Summoned: {d.codes(0, 'mzone')}")
+		expect(lua_bool(d, card(back, 0, "LOCATION_ONFIELD") + ":IsFaceup()"), f"{back} not placed")
+		expect(lua_bool(d, card(POOL, 0, "LOCATION_SZONE") + ":IsHasEffect(EFFECT_CANNOT_BE_EFFECT_TARGET)~=nil"), "Spell/Trap not protected")
+		pointed = lua_bool(d, card(OVER) + ":GetLinkedGroup():IsContains(" + card(QUEEN) + ")")
+		expect(lua_bool(d, card(QUEEN) + ":IsHasEffect(EFFECT_CANNOT_BE_EFFECT_TARGET)~=nil") == pointed, "protection does not follow the arrows")
+		play(d, [Act(DARK_HOLE)])
+		expect(OVER in d.codes(0, "extra"), "not returned to the Extra Deck")
+		d.close()
+
+@test
+def zerg_nydus_link_summons_in_the_opponents_turn():
+	d = proc_case(mz(DRONE, 0) + larvae(1, 1) + gy(DEN), extra=[OVER, HYDRA], hand=[NYDUS]); d.add(41386308, 1, "hand")
+	play(d, [Summon(NYDUS, "sset"), Phase("ep"), Summon(41386308, "summon", 1), Act(NYDUS, 0), Pick(OVER), Pick(DRONE, LARVA), Answer(True), Pick(DEN)], stop=None, max_prompts=80)
+	expect(OVER in d.codes(0, "mzone") and DEN in d.codes(0, "szone"), f"{d.codes(0, 'mzone')} {d.codes(0, 'szone')}")
+	return d
+
+@test
+def zerg_nydus_lets_the_player_choose_and_returns_overlord():
+	for opt, unit in ((2, HYDRA), (3, OVER)):
+		d = proc_case(mz(DRONE, 0) + larvae(2, 1) + sz(DEN, 0), extra=[OVER, HYDRA], hand=[NYDUS])
+		play(d, [Act(NYDUS, 0), Opt(desc_of(NYDUS, opt)), Pick(unit), Pick(*((LARVA, LARVA) if unit == HYDRA else (DRONE, LARVA)))])
+		expect(unit in d.codes(0, "mzone"), f"option {opt}: {d.codes(0, 'mzone')}")
+		d.close()
+	d = proc_case(mz(OVER, 0) + gy(NYDUS), extra=[HYDRA])
+	expect((NYDUS, 1) in activatable(d), "Overlord cannot be returned as the cost")
+	play(d, [Act(NYDUS, 1), Pick(OVER)])
+	expect(OVER in d.codes(0, "extra") and NYDUS in d.codes(0, "szone"), "not returned / not Set")
+	return d
+
+@test
+def zerg_only_one_of_each_structure():
+	d = proc_case(fz(HATCH) + sz(DEN, 0), hand=[DEN, POOL])
+	codes = [c for c, _ in activatable(d)]
+	expect(DEN not in codes and POOL in codes, f"second Hydralisk Den: {codes}")
+	return d
+
 if __name__ == "__main__":
 	res = run_tests(sys.argv[1:] or None)
 	w = max(len(n) for n, _, _ in res)
